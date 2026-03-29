@@ -906,9 +906,9 @@ color *= (*light).color.rgb * texture_sample;
 #ifdef ATMOSPHERE
     let P = (*input).P;
     let atmosphere = view_bindings::atmosphere_data.atmosphere;
-    let O = vec3(0.0, atmosphere.bottom_radius, 0.0);
-    let P_scaled = P * vec3(view_bindings::atmosphere_data.settings.scene_units_to_m);
-    let P_as = P_scaled + O;
+    let planet_center_ws = view_bindings::atmosphere_data.transforms.world_from_atmosphere[3].xyz;
+    let scale = length(view_bindings::atmosphere_data.transforms.world_from_atmosphere[0].xyz);
+    let P_as = (P - planet_center_ws) / scale;
     let P_clamped = clamp_to_surface(atmosphere, P_as);
     let r = length(P_clamped);
     let local_up = normalize(P_clamped);

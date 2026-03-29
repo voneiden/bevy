@@ -312,9 +312,9 @@ fn fragment(@builtin(position) position: vec4<f32>) -> @location(0) vec4<f32> {
 #ifdef ATMOSPHERE
                 // attenuate by atmospheric scattering
                 let P = P_world + depth_offset;
-                let P_scaled = P * vec3(atmosphere_data.settings.scene_units_to_m);
-                let O = vec3(0.0, atmosphere_data.atmosphere.bottom_radius, 0.0);
-                let P_as = P_scaled + O;
+                let planet_center_ws = atmosphere_data.transforms.world_from_atmosphere[3].xyz;
+                let scale = length(atmosphere_data.transforms.world_from_atmosphere[0].xyz);
+                let P_as = (P - planet_center_ws) / scale;
                 let r = length(P_as);
                 let local_up = normalize(P_as);
                 let mu_light = dot(L, local_up);

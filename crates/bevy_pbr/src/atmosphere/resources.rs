@@ -815,6 +815,7 @@ pub(super) fn prepare_atmosphere_bind_groups(
 pub(crate) struct AtmosphereData {
     pub atmosphere: GpuAtmosphere,
     pub settings: GpuAtmosphereSettings,
+    pub transforms: AtmosphereTransform,
 }
 
 pub fn init_atmosphere_buffer(mut commands: Commands) {
@@ -826,6 +827,9 @@ pub fn init_atmosphere_buffer(mut commands: Commands) {
                 top_radius: 0.0,
             },
             settings: GpuAtmosphereSettings::default(),
+            transforms: AtmosphereTransform {
+                world_from_atmosphere: Mat4::IDENTITY,
+            },
         }),
     });
 }
@@ -838,17 +842,22 @@ pub struct AtmosphereBuffer {
 pub(crate) fn write_atmosphere_buffer(
     device: Res<RenderDevice>,
     queue: Res<RenderQueue>,
-    atmospheres: Query<(&GpuAtmosphere, &GpuAtmosphereSettings), With<ExtractedAtmosphere>>,
+    atmospheres: Query<(&GpuAtmosphere, &GpuAtmosphereSettings, Option<&GlobalTransform>), With<ExtractedAtmosphere>>,
     mut atmosphere_buffer: ResMut<AtmosphereBuffer>,
 ) {
     // Use the first atmosphere entity for the buffer
-    let Some((atmosphere, settings)) = atmospheres.iter().next() else {
+    let Some((atmosphere, settings, global_transform)) = atmospheres.iter().next() else {
         return;
     };
+
+    let world_from_atmosphere = global_transform
+        .map(|gt| gt.to_matrix())
+        .unwrap_or(Mat4::IDENTITY);
 
     atmosphere_buffer.buffer.set(AtmosphereData {
         atmosphere: atmosphere.clone(),
         settings: settings.clone(),
+        transforms: AtmosphereTransform { world_from_atmosphere },
     });
     atmosphere_buffer.buffer.write_buffer(&device, &queue);
 }

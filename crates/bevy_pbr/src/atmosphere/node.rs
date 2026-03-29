@@ -10,7 +10,10 @@ use bevy_render::{
     view::{ViewTarget, ViewUniformOffset},
 };
 
-use crate::{ExtractedAtmosphere, GpuScatteringMedium, LightMeta, ScatteringMediumSampler, resources::GpuAtmosphere, ViewLightsUniformOffset};
+use crate::{
+    resources::GpuAtmosphere, ExtractedAtmosphere, GpuScatteringMedium, LightMeta,
+    ScatteringMediumSampler, ViewLightsUniformOffset,
+};
 use bevy_render::{
     extract_component::ComponentUniforms,
     render_asset::RenderAssets,
@@ -20,11 +23,11 @@ use bevy_render::{
 };
 
 use super::{
-    GpuAtmosphereSettings,
     resources::{
-        AtmosphereLutBindGroups, AtmosphereLutPipelines, AtmosphereTextures, AtmosphereTransforms,
-        RenderSkyBindGroupLayouts, RenderSkyPipelineId, ViewAtmospheres, AtmosphereSampler,
+        AtmosphereLutBindGroups, AtmosphereLutPipelines, AtmosphereSampler, AtmosphereTextures,
+        AtmosphereTransforms, RenderSkyBindGroupLayouts, RenderSkyPipelineId, ViewAtmospheres,
     },
+    GpuAtmosphereSettings,
 };
 
 #[derive(PartialEq, Eq, Debug, Copy, Clone, Hash, RenderLabel)]
@@ -48,11 +51,9 @@ impl ViewNode for AtmosphereLutsNode {
         &self,
         _graph: &mut RenderGraphContext,
         render_context: &mut RenderContext,
-        (
-            view_atmospheres,
-            view_uniforms_offset,
-            lights_uniforms_offset,
-        ): QueryItem<Self::ViewQuery>,
+        (view_atmospheres, view_uniforms_offset, lights_uniforms_offset): QueryItem<
+            Self::ViewQuery,
+        >,
         world: &World,
     ) -> Result<(), NodeRunError> {
         let pipelines = world.resource::<AtmosphereLutPipelines>();
@@ -293,23 +294,21 @@ impl ViewNode for RenderSkyNode {
             .push_debug_group("render_sky");
         let time_span = diagnostics.time_span(render_context.command_encoder(), "render_sky");
 
-        let mut render_sky_pass =
-            render_context
-                .begin_tracked_render_pass(RenderPassDescriptor {
-                    label: Some("render_sky"),
-                    color_attachments: &[Some(RenderPassColorAttachment {
-                        view: view_target.main_texture_view(),
-                        depth_slice: None,
-                        resolve_target: None,
-                        ops: Operations {
-                            load: LoadOp::Load,
-                            store: StoreOp::Store,
-                        },
-                    })],
-                    depth_stencil_attachment: None,
-                    timestamp_writes: None,
-                    occlusion_query_set: None,
-                });
+        let mut render_sky_pass = render_context.begin_tracked_render_pass(RenderPassDescriptor {
+            label: Some("render_sky"),
+            color_attachments: &[Some(RenderPassColorAttachment {
+                view: view_target.main_texture_view(),
+                depth_slice: None,
+                resolve_target: None,
+                ops: Operations {
+                    load: LoadOp::Load,
+                    store: StoreOp::Store,
+                },
+            })],
+            depth_stencil_attachment: None,
+            timestamp_writes: None,
+            occlusion_query_set: None,
+        });
         let pass_span = diagnostics.pass_span(&mut render_sky_pass, "render_sky");
 
         if let Some(viewport) =
@@ -325,7 +324,7 @@ impl ViewNode for RenderSkyNode {
         }
 
         pass_span.end(&mut render_sky_pass);
-        
+
         drop(render_sky_pass);
         let command_encoder = render_context.command_encoder();
         time_span.end(command_encoder);

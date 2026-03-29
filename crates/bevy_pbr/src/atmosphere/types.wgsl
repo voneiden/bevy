@@ -32,4 +32,5 @@ struct AtmosphereTransforms {
 struct AtmosphereData {
     atmosphere: Atmosphere,
     settings: AtmosphereSettings,
+    transforms: AtmosphereTransforms,
 }
