@@ -236,6 +236,57 @@ impl ViewNode for RenderSkyNode {
             return Ok(());
         };
 
+        // Collect bind groups for all atmospheres before opening the render pass.
+        // They must outlive the pass (Rust drops in reverse declaration order).
+        let bind_group_layout = pipeline_cache.get_bind_group_layout(if *msaa == Msaa::Off {
+            &render_sky_layouts.render_sky
+        } else {
+            &render_sky_layouts.render_sky_msaa
+        });
+        let sky_draw_calls: Vec<_> = view_atmospheres
+            .0
+            .iter()
+            .filter_map(|view_atmosphere| {
+                let entity = world.get_entity(view_atmosphere.atmosphere_entity).ok()?;
+                let atmosphere = entity.get::<ExtractedAtmosphere>()?;
+                let textures = entity.get::<AtmosphereTextures>()?;
+                let gpu_medium = gpu_media.get(atmosphere.medium)?;
+
+                let bind_group = render_device.create_bind_group(
+                    None,
+                    &bind_group_layout,
+                    &BindGroupEntries::with_indices((
+                        // uniforms
+                        (0, atmosphere_binding.clone()),
+                        (1, settings_binding.clone()),
+                        (2, transforms_binding.clone()),
+                        (3, view_binding.clone()),
+                        (4, lights_binding.clone()),
+                        // scattering medium luts and sampler
+                        (5, &gpu_medium.density_lut_view),
+                        (6, &gpu_medium.scattering_lut_view),
+                        (7, medium_sampler.sampler()),
+                        // atmosphere luts and sampler
+                        (8, &textures.transmittance_lut.default_view),
+                        (9, &textures.multiscattering_lut.default_view),
+                        (10, &textures.sky_view_lut.default_view),
+                        (11, &textures.aerial_view_lut.default_view),
+                        (12, &**atmosphere_sampler),
+                        // view depth texture
+                        (13, view_depth_texture.view()),
+                    )),
+                );
+                let dynamic_offsets = [
+                    view_atmosphere.atmosphere_uniform_index,
+                    view_atmosphere.settings_uniform_index,
+                    view_atmosphere.transform_offset.index(),
+                    view_uniforms_offset.offset,
+                    lights_uniforms_offset.offset,
+                ];
+                Some((bind_group, dynamic_offsets))
+            })
+            .collect();
+
         let diagnostics = render_context.diagnostic_recorder();
         render_context
             .command_encoder()
@@ -244,7 +295,7 @@ impl ViewNode for RenderSkyNode {
 
         let mut render_sky_pass =
             render_context
-                .begin_tracked_render_pass(&RenderPassDescriptor {
+                .begin_tracked_render_pass(RenderPassDescriptor {
                     label: Some("render_sky"),
                     color_attachments: &[Some(RenderPassColorAttachment {
                         view: view_target.main_texture_view(),
@@ -266,67 +317,10 @@ impl ViewNode for RenderSkyNode {
         {
             render_sky_pass.set_camera_viewport(&viewport);
         }
-        render_sky_pass.set_pipeline(render_sky_pipeline);
+        render_sky_pass.set_render_pipeline(render_sky_pipeline);
 
-        // Iterate over all atmospheres for this view
-        for view_atmosphere in view_atmospheres.0.iter() {
-            let Ok(entity) = world.get_entity(view_atmosphere.atmosphere_entity) else {
-                continue;
-            };
-            let Some(atmosphere) = entity.get::<ExtractedAtmosphere>() else {
-                continue;
-            };
-            let Some(textures) = entity.get::<AtmosphereTextures>() else {
-                continue;
-            };
-
-            let gpu_medium = match gpu_media.get(atmosphere.medium) {
-                Some(medium) => medium,
-                None => continue,
-            };
-
-            // Create render_sky bind group for this atmosphere
-            let render_sky_bind_group = render_device.create_bind_group(
-                None,
-                &pipeline_cache.get_bind_group_layout(if *msaa == Msaa::Off {
-                    &render_sky_layouts.render_sky
-                } else {
-                    &render_sky_layouts.render_sky_msaa
-                }),
-                &BindGroupEntries::with_indices((
-                    // uniforms
-                    (0, atmosphere_binding.clone()),
-                    (1, settings_binding.clone()),
-                    (2, transforms_binding.clone()),
-                    (3, view_binding.clone()),
-                    (4, lights_binding.clone()),
-                    // scattering medium luts and sampler
-                    (5, &gpu_medium.density_lut_view),
-                    (6, &gpu_medium.scattering_lut_view),
-                    (7, medium_sampler.sampler()),
-                    // atmosphere luts and sampler
-                    (8, &textures.transmittance_lut.default_view),
-                    (9, &textures.multiscattering_lut.default_view),
-                    (10, &textures.sky_view_lut.default_view),
-                    (11, &textures.aerial_view_lut.default_view),
-                    (12, &**atmosphere_sampler),
-                    // view depth texture
-                    (13, view_depth_texture.view()),
-                )),
-            );
-
-            render_sky_pass.set_bind_group(
-                0,
-                &render_sky_bind_group,
-                &[
-                    view_atmosphere.atmosphere_uniform_index,
-                    view_atmosphere.settings_uniform_index,
-                    view_atmosphere.transform_offset.index(),
-                    view_uniforms_offset.offset,
-                    lights_uniforms_offset.offset,
-                ],
-            );
-
+        for (bind_group, dynamic_offsets) in &sky_draw_calls {
+            render_sky_pass.set_bind_group(0, bind_group, dynamic_offsets.as_slice());
             render_sky_pass.draw(0..3, 0..1);
         }
 
