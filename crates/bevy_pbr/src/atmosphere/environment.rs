@@ -1,7 +1,7 @@
 use crate::{
     resources::{
         AtmosphereSampler, AtmosphereTextures, AtmosphereTransform, AtmosphereTransforms,
-        AtmosphereTransformsOffset, GpuAtmosphere,
+        GpuAtmosphere, ViewAtmospheres,
     },
     ExtractedAtmosphere, GpuAtmosphereSettings, GpuLights, LightMeta, ViewLightsUniformOffset,
 };
@@ -18,7 +18,7 @@ use bevy_image::Image;
 use bevy_light::{AtmosphereEnvironmentMapLight, GeneratedEnvironmentMapLight};
 use bevy_math::{Quat, UVec2};
 use bevy_render::{
-    extract_component::{ComponentUniforms, DynamicUniformIndex, ExtractComponent},
+    extract_component::{ComponentUniforms, ExtractComponent},
     render_asset::RenderAssets,
     render_graph::{Node, NodeRunError, RenderGraphContext},
     render_resource::{binding_types::*, *},
@@ -246,9 +246,7 @@ pub fn prepare_atmosphere_probe_components(
 
 pub(super) struct EnvironmentNode {
     main_view_query: QueryState<(
-        Read<DynamicUniformIndex<GpuAtmosphere>>,
-        Read<DynamicUniformIndex<GpuAtmosphereSettings>>,
-        Read<AtmosphereTransformsOffset>,
+        Read<ViewAtmospheres>,
         Read<ViewUniformOffset>,
         Read<ViewLightsUniformOffset>,
     )>,
@@ -289,13 +287,16 @@ impl Node for EnvironmentNode {
         };
 
         let (Ok((
-            atmosphere_uniforms_offset,
-            settings_uniforms_offset,
-            atmosphere_transforms_offset,
+            view_atmospheres,
             view_uniforms_offset,
             lights_uniforms_offset,
         )),) = (self.main_view_query.get_manual(world, view_entity),)
         else {
+            return Ok(());
+        };
+
+        // Use the first atmosphere associated with this view.
+        let Some(view_atmosphere) = view_atmospheres.0.first() else {
             return Ok(());
         };
 
@@ -313,9 +314,9 @@ impl Node for EnvironmentNode {
                 0,
                 &bind_groups.environment,
                 &[
-                    atmosphere_uniforms_offset.index(),
-                    settings_uniforms_offset.index(),
-                    atmosphere_transforms_offset.index(),
+                    view_atmosphere.atmosphere_uniform_index,
+                    view_atmosphere.settings_uniform_index,
+                    view_atmosphere.transform_offset.index(),
                     view_uniforms_offset.offset,
                     lights_uniforms_offset.offset,
                 ],
