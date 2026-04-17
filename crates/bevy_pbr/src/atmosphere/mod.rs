@@ -153,7 +153,7 @@ impl Plugin for AtmospherePlugin {
             .init_resource::<AtmosphereLutPipelines>()
             .init_resource::<AtmosphereTransforms>()
             .init_resource::<SpecializedRenderPipelines<RenderSkyBindGroupLayouts>>()
-            .add_systems(ExtractSchedule, extract_atmosphere_transforms)
+            .add_systems(ExtractSchedule, (extract_atmosphere_transforms, extract_atmosphere_marker))
             .add_systems(
                 RenderStartup,
                 (
@@ -270,6 +270,12 @@ impl ExtractComponent for Atmosphere {
         })
     }
 }
+
+/// Marker component inserted on camera view entities (in the render world) when at least one
+/// [`Atmosphere`] entity is present in the scene. Enables the `ATMOSPHERE` shader define for
+/// that view, which applies transmittance-based sun-color attenuation in PBR lighting.
+#[derive(Component)]
+pub struct AtmospherePresent;
 
 /// The render-world representation of an `Atmosphere`, but which
 /// hasn't been converted into shader uniforms yet.
@@ -429,6 +435,23 @@ fn extract_atmosphere_transforms(
 ) {
     for (render_entity, global_transform) in query.iter() {
         commands.entity(render_entity).insert(*global_transform);
+    }
+}
+
+/// Inserts [`AtmospherePresent`] on every camera's render entity when at least one
+/// [`Atmosphere`] entity exists in the scene. This happens in [`ExtractSchedule`] so the
+/// marker is available during `PrepareAssets` when mesh pipelines are specialized
+/// (see `check_views_need_specialization`), enabling the `ATMOSPHERE` shader define.
+fn extract_atmosphere_marker(
+    mut commands: Commands,
+    atmosphere_entities: Extract<Query<(), With<Atmosphere>>>,
+    cameras: Extract<Query<RenderEntity, With<Camera3d>>>,
+) {
+    if atmosphere_entities.is_empty() {
+        return;
+    }
+    for render_entity in &cameras {
+        commands.entity(render_entity).insert(AtmospherePresent);
     }
 }
 

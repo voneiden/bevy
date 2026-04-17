@@ -1,6 +1,6 @@
 use crate::{
     material_bind_groups::{MaterialBindGroupIndex, MaterialBindGroupSlot},
-    resources::write_atmosphere_buffer,
+    resources::{prepare_view_atmospheres, write_atmosphere_buffer},
 };
 use bevy_asset::{embedded_asset, load_embedded_asset, AssetId};
 use bevy_camera::{
@@ -200,7 +200,8 @@ impl Plugin for MeshRenderPlugin {
                         prepare_mesh_view_bind_groups
                             .in_set(RenderSystems::PrepareBindGroups)
                             .after(prepare_oit_buffers)
-                            .after(write_atmosphere_buffer),
+                            .after(write_atmosphere_buffer)
+                            .after(prepare_view_atmospheres),
                         no_gpu_preprocessing::clear_batched_cpu_instance_buffers::<MeshPipeline>
                             .in_set(RenderSystems::Cleanup)
                             .after(RenderSystems::Render),
@@ -331,7 +332,7 @@ pub fn check_views_need_specialization(
             Has<RenderViewLightProbes<IrradianceVolume>>,
         ),
         Has<OrderIndependentTransparencySettings>,
-        Has<ExtractedAtmosphere>,
+        Has<AtmospherePresent>,
     )>,
     ticks: SystemChangeTick,
 ) {

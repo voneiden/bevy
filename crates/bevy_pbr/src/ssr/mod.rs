@@ -47,7 +47,7 @@ use bevy_utils::{once, prelude::default};
 use tracing::info;
 
 use crate::{
-    binding_arrays_are_usable, graph::NodePbr, ExtractedAtmosphere, MeshPipelineViewLayoutKey,
+    binding_arrays_are_usable, graph::NodePbr, AtmospherePresent, MeshPipelineViewLayoutKey,
     MeshPipelineViewLayouts, MeshViewBindGroup, RenderViewLightProbes,
     ViewEnvironmentMapUniformOffset, ViewFogUniformOffset, ViewLightProbesUniformOffset,
     ViewLightsUniformOffset,
@@ -423,7 +423,7 @@ pub fn prepare_ssr_pipelines(
             Has<RenderViewLightProbes<EnvironmentMapLight>>,
             Has<NormalPrepass>,
             Has<MotionVectorPrepass>,
-            Has<ExtractedAtmosphere>,
+            Has<AtmospherePresent>,
         ),
         (
             With<ScreenSpaceReflectionsUniform>,

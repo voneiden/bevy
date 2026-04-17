@@ -415,7 +415,7 @@ pub struct ViewAtmosphere {
 #[derive(Component)]
 pub struct ViewAtmospheres(pub Vec<ViewAtmosphere>);
 
-#[derive(Component)]
+#[derive(Component, Clone)]
 pub struct AtmosphereTextures {
     pub transmittance_lut: CachedTexture,
     pub multiscattering_lut: CachedTexture,
@@ -597,6 +597,7 @@ pub(crate) fn prepare_view_atmospheres(
             &AtmosphereTransformsOffset,
             &DynamicUniformIndex<GpuAtmosphere>,
             &DynamicUniformIndex<GpuAtmosphereSettings>,
+            Option<&AtmosphereTextures>,
         ),
         With<ExtractedAtmosphere>,
     >,
@@ -604,12 +605,15 @@ pub(crate) fn prepare_view_atmospheres(
 ) {
     for (view_entity, atmosphere_entity) in &views {
         let mut view_atmospheres = Vec::new();
+        // Textures from the first associated atmosphere entity, forwarded to the view so that
+        // `prepare_mesh_view_bind_groups` can bind the transmittance LUT for PBR lighting.
+        let mut first_textures: Option<AtmosphereTextures> = None;
 
         // If a specific atmosphere is linked, use only that one
         // Otherwise, render all atmospheres
         if let Some(atmosphere_entity) = atmosphere_entity {
             // Render only the linked atmosphere
-            if let Ok((atmosphere_entity_id, _, _, transform_idx, atmosphere_idx, settings_idx)) = 
+            if let Ok((atmosphere_entity_id, _, _, transform_idx, atmosphere_idx, settings_idx, textures)) = 
                 atmospheres.get(atmosphere_entity.0) {
                 view_atmospheres.push(ViewAtmosphere {
                     atmosphere_entity: atmosphere_entity_id,
@@ -617,20 +621,30 @@ pub(crate) fn prepare_view_atmospheres(
                     atmosphere_uniform_index: atmosphere_idx.index(),
                     settings_uniform_index: settings_idx.index(),
                 });
+                first_textures = textures.cloned();
             }
         } else {
             // Render all atmospheres
-            for (atmosphere_entity_id, _, _, transform_idx, atmosphere_idx, settings_idx) in &atmospheres {
+            for (atmosphere_entity_id, _, _, transform_idx, atmosphere_idx, settings_idx, textures) in &atmospheres {
                 view_atmospheres.push(ViewAtmosphere {
                     atmosphere_entity: atmosphere_entity_id,
                     transform_offset: *transform_idx,
                     atmosphere_uniform_index: atmosphere_idx.index(),
                     settings_uniform_index: settings_idx.index(),
                 });
+                if first_textures.is_none() {
+                    first_textures = textures.cloned();
+                }
             }
         }
 
-        commands.entity(view_entity).insert(ViewAtmospheres(view_atmospheres));
+        let mut entity_commands = commands.entity(view_entity);
+        entity_commands.insert(ViewAtmospheres(view_atmospheres));
+        if let Some(textures) = first_textures {
+            // Also insert AtmosphereTextures on the view entity so prepare_mesh_view_bind_groups
+            // can bind the transmittance LUT (binding 29) for PBR atmospheric transmittance.
+            entity_commands.insert(textures);
+        }
     }
 }
 

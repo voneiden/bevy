@@ -5,7 +5,7 @@ use crate::{
     TONEMAPPING_LUT_SAMPLER_BINDING_INDEX, TONEMAPPING_LUT_TEXTURE_BINDING_INDEX,
 };
 use crate::{
-    DistanceFog, ExtractedAtmosphere, MeshPipelineKey, ViewFogUniformOffset,
+    DistanceFog, AtmospherePresent, MeshPipelineKey, ViewFogUniformOffset,
     ViewLightsUniformOffset,
 };
 use bevy_app::prelude::*;
@@ -458,7 +458,7 @@ pub fn prepare_deferred_lighting_pipelines(
         Has<RenderViewLightProbes<EnvironmentMapLight>>,
         Has<RenderViewLightProbes<IrradianceVolume>>,
         Has<SkipDeferredLighting>,
-        Has<ExtractedAtmosphere>,
+        Has<AtmospherePresent>,
     )>,
 ) {
     for (
